@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jarvis</title>
+<style>
+  :root{
+    --bg:#0b0e14; --panel:#121722; --line:#1f2735; --txt:#d7dee9;
+    --dim:#7d8aa0; --accent:#5ad1c4; --warn:#e2b341; --danger:#e06c75; --you:#2a3346;
+    --mono:"Cascadia Code",ui-monospace,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.5 system-ui,Segoe UI,sans-serif;height:100vh;display:flex;flex-direction:column}
+  header{padding:14px 20px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px}
+  header h1{font-size:16px;margin:0;letter-spacing:.5px}
+  header .dot{width:9px;height:9px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent)}
+  header .sub{color:var(--dim);font-size:12px;margin-left:auto;font-family:var(--mono)}
+  #log{flex:1;overflow-y:auto;padding:20px;display:flex;flex-direction:column;gap:14px}
+  .msg{max-width:760px}
+  .you{align-self:flex-end;background:var(--you);padding:9px 13px;border-radius:12px 12px 2px 12px}
+  .jv{align-self:flex-start}
+  .jv .reply{white-space:pre-wrap}
+  .meta{font-family:var(--mono);font-size:11.5px;color:var(--dim);margin-top:6px;border-left:2px solid var(--line);padding-left:8px}
+  .meta .compiled{color:var(--accent)}
+  .meta.confirm .compiled{color:var(--warn)}
+  .meta.danger .compiled{color:var(--danger)}
+  .changed{color:var(--dim);font-size:11.5px;font-family:var(--mono);margin-top:3px}
+  form{display:flex;gap:10px;padding:14px 20px;border-top:1px solid var(--line)}
+  input{flex:1;background:var(--panel);border:1px solid var(--line);color:var(--txt);padding:11px 14px;border-radius:10px;font-size:15px;outline:none}
+  input:focus{border-color:var(--accent)}
+  button{background:var(--accent);color:#06201d;border:0;padding:0 18px;border-radius:10px;font-weight:600;cursor:pointer}
+  .chips{display:flex;gap:7px;flex-wrap:wrap;padding:0 20px 12px}
+  .chip{background:var(--panel);border:1px solid var(--line);color:var(--dim);font-size:12px;padding:5px 10px;border-radius:20px;cursor:pointer}
+  .chip:hover{border-color:var(--accent);color:var(--txt)}
+</style>
+</head>
+<body>
+<header>
+  <span class="dot"></span>
+  <h1>JARVIS</h1>
+  <span class="sub" id="status">interpreter ready</span>
+</header>
+
+<div id="log">
+  <div class="msg jv"><div class="reply">Online. Type a command in plain language — I'll show you what it compiles to, then act on it. Nothing external is connected, so mail and calendar are dark; tasks, drafts, memory and briefings all work.</div></div>
+</div>
+
+<div class="chips">
+  <span class="chip" data-c="remind me to renew the domain friday">remind me to…</span>
+  <span class="chip" data-c="draft a polite reply to Sam pushing back on the deadline">draft a reply…</span>
+  <span class="chip" data-c="my tasks">my tasks</span>
+  <span class="chip" data-c="brief me">brief me</span>
+  <span class="chip" data-c="remember my coffee order is a flat white">remember…</span>
+</div>
+
+<form id="f">
+  <input id="i" autocomplete="off" placeholder="Tell Jarvis what you need…" autofocus>
+  <button>Send</button>
+</form>
+
+<script>
+const log = document.getElementById('log');
+const input = document.getElementById('i');
+const status = document.getElementById('status');
+
+function esc(s){const d=document.createElement('div');d.textContent=s;return d.innerHTML;}
+
+function add(cls, html){
+  const d = document.createElement('div');
+  d.className = 'msg ' + cls;
+  d.innerHTML = html;
+  log.appendChild(d);
+  log.scrollTop = log.scrollHeight;
+  return d;
+}
+
+async function run(text){
+  add('you', esc(text));
+  status.textContent = 'parsing…';
+  try{
+    const res = await fetch('/api/command', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({text})
+    });
+    const d = await res.json();
+    let cls = 'meta';
+    if(d.safety === 'confirm') cls += ' confirm';
+    if(d.safety === 'forbidden-without-confirm') cls += ' danger';
+    let h = `<div class="reply">${esc(d.reply)}</div>`;
+    h += `<div class="${cls}"><span class="compiled">${esc(d.compiled)}</span></div>`;
+    if(d.changed && d.changed.length){
+      h += `<div class="changed">✎ ${d.changed.map(esc).join(', ')}</div>`;
+    }
+    add('jv', h);
+    status.textContent = 'interpreter ready';
+  }catch(e){
+    add('jv', `<div class="reply" style="color:var(--danger)">Interpreter offline — is jarvis.py serving? (${esc(e.message)})</div>`);
+    status.textContent = 'disconnected';
+  }
+}
+
+document.getElementById('f').addEventListener('submit', e=>{
+  e.preventDefault();
+  const v = input.value.trim();
+  if(!v) return;
+  input.value = '';
+  run(v);
+});
+document.querySelectorAll('.chip').forEach(c=>{
+  c.addEventListener('click', ()=> run(c.dataset.c));
+});
+</script>
+</body>
+</html>

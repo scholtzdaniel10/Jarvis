@@ -1,0 +1,11 @@
+# Python
+__pycache__/
+*.pyc
+
+# Stray Windows redirect artifact
+nul
+
+# Keep empty folders tracked via .gitkeep, ignore nothing else
+
+# Claude Code local settings
+.claude/settings.local.json
